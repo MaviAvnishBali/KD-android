@@ -14,12 +14,15 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class OrderTrackingUiState(
+    val orderId:          String?     = null,
     val orderNumber:      String?     = null,
     val orderTime:        String?     = null,
     val status:           String?     = null,
     val estimatedMinutes: Int?        = null,
     val driverInfo:       DriverInfo? = null,
-    val items:            List<Any>?  = null,
+    val deliveryOtp:      String?     = null,
+    val paymentMethod:    String?     = null,
+    val items:            List<com.kiladarbar.data.remote.dto.OrderItemDto> = emptyList(),
     val subtotal:         Double?     = null,
     val deliveryCharge:   Double?     = null,
     val gst:              Double?     = null,
@@ -47,18 +50,20 @@ class OrderTrackingViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isLoading        = false,
+                            orderId          = dto.id,
                             orderNumber      = dto.orderNumber,
                             orderTime        = dto.createdAt,
                             status           = dto.status,
                             estimatedMinutes = dto.estimatedMinutes,
-                            driverInfo       = dto.deliveryPartner?.let { d ->
+                            driverInfo       = dto.deliveryInfo?.takeIf { d -> d.driverName != null }?.let { d ->
                                 DriverInfo(
-                                    name          = d.name,
-                                    phone         = d.phone,
-                                    vehicleNumber = d.vehicleNumber,
-                                    rating        = d.rating.toFloat(),
+                                    name  = d.driverName.orEmpty(),
+                                    phone = d.driverPhone.orEmpty(),
                                 )
                             },
+                            deliveryOtp      = dto.deliveryInfo?.deliveryOtp,
+                            paymentMethod    = dto.paymentMethod,
+                            items            = dto.items.orEmpty(),
                             subtotal         = dto.subtotal,
                             deliveryCharge   = dto.deliveryCharge,
                             gst              = dto.cgstAmount + dto.sgstAmount,
@@ -78,7 +83,14 @@ class OrderTrackingViewModel @Inject constructor(
                 runCatching { api.getOrder(orderId) }.onSuccess { resp ->
                     resp.data?.let { dto ->
                         _uiState.update {
-                            it.copy(status = dto.status, estimatedMinutes = dto.estimatedMinutes)
+                            it.copy(
+                                status           = dto.status,
+                                estimatedMinutes = dto.estimatedMinutes,
+                                deliveryOtp      = dto.deliveryInfo?.deliveryOtp,
+                                driverInfo       = dto.deliveryInfo?.takeIf { d -> d.driverName != null }?.let { d ->
+                                    DriverInfo(name = d.driverName.orEmpty(), phone = d.driverPhone.orEmpty())
+                                } ?: it.driverInfo,
+                            )
                         }
                     }
                 }
@@ -89,7 +101,7 @@ class OrderTrackingViewModel @Inject constructor(
     fun stopTracking() { trackingJob?.cancel() }
 
     fun cancelOrder() {
-        val orderId = _uiState.value.orderNumber ?: return
+        val orderId = _uiState.value.orderId ?: return
         viewModelScope.launch {
             runCatching { api.cancelOrder(orderId) }
                 .onSuccess { _uiState.update { it.copy(status = "CANCELLED") } }

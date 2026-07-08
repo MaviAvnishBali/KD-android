@@ -170,6 +170,9 @@ fun HomeScreen(
             item { Spacer(Modifier.height(24.dp)) }
         }
     }
+
+    // Prompts a phone-signed-in user with no name yet to fill their details.
+    CompleteProfileSheet()
 }
 
 /* ── Top bar ── */
@@ -181,17 +184,28 @@ private fun HomeTopBar(userName: String?, onProfileClick: () -> Unit) {
     }
     Row(
         modifier              = Modifier.fillMaxWidth().statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment     = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(greeting, style = MaterialTheme.typography.bodySmall, color = IvoryDim.copy(0.6f))
+        Column(
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             Text(
-                text       = if (userName != null) "Welcome, $userName 👑" else "Kila Darbar",
+                text          = greeting.uppercase(),
+                style         = MaterialTheme.typography.labelMedium,
+                color         = IvoryDim.copy(0.55f),
+                letterSpacing = 1.5.sp,
+                fontWeight    = FontWeight.Medium,
+            )
+            Text(
+                text       = if (userName != null) "$userName 👑" else "Kila Darbar",
                 style      = MaterialTheme.typography.titleLarge,
                 color      = Gold,
                 fontWeight = FontWeight.Bold,
+                maxLines   = 1,
+                overflow   = TextOverflow.Ellipsis,
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

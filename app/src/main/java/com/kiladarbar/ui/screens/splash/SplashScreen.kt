@@ -1,7 +1,10 @@
 package com.kiladarbar.ui.screens.splash
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -10,13 +13,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kiladarbar.R
 import com.kiladarbar.ui.components.GoldParticleCanvas
 import com.kiladarbar.ui.theme.*
 import kotlinx.coroutines.delay
@@ -24,184 +31,168 @@ import kotlinx.coroutines.delay
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
 
-    /* ── Animation values ── */
-    val bgAlpha      = remember { Animatable(0f) }
-    val sealScale    = remember { Animatable(0.4f) }
-    val sealAlpha    = remember { Animatable(0f) }
-    val sealRotation = remember { Animatable(-30f) }
-    val ringScale1   = remember { Animatable(0.6f) }
-    val ringScale2   = remember { Animatable(0.3f) }
-    val ringAlpha1   = remember { Animatable(0f) }
-    val ringAlpha2   = remember { Animatable(0f) }
-    val titleAlpha   = remember { Animatable(0f) }
-    val titleY       = remember { Animatable(32f) }
-    val taglineAlpha = remember { Animatable(0f) }
-    val dividerScaleX = remember { Animatable(0f) }
+    /* ── Entrance animation ── */
+    val bgAlpha        = remember { Animatable(0f) }
+    val medallionScale = remember { Animatable(0.72f) }
+    val medallionAlpha = remember { Animatable(0f) }
+    val dividerScaleX  = remember { Animatable(0f) }
+    val taglineAlpha   = remember { Animatable(0f) }
+
+    /* ── Continuous ambient motion ── */
+    val loop = rememberInfiniteTransition(label = "loop")
+    val arcRotation by loop.animateFloat(
+        initialValue  = 0f,
+        targetValue   = 360f,
+        animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing)),
+        label         = "arc",
+    )
+    val glowPulse by loop.animateFloat(
+        initialValue  = 0.35f,
+        targetValue   = 0.6f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label         = "glow",
+    )
 
     LaunchedEffect(Unit) {
-        // Background fade in
-        bgAlpha.animateTo(1f, tween(400))
-
-        // Ring reveals
-        ringAlpha1.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
-        ringScale1.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
-
-        delay(100)
-        ringAlpha2.animateTo(0.5f, tween(400))
-        ringScale2.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow))
-
-        // Seal enter
-        sealAlpha.animateTo(1f, tween(500))
-        sealScale.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow))
-        sealRotation.animateTo(0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
-
-        delay(200)
-
-        // Title reveal
-        titleAlpha.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
-        titleY.animateTo(0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
-
-        delay(100)
-
-        // Divider and tagline
-        dividerScaleX.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
-        taglineAlpha.animateTo(1f, tween(400))
-
-        delay(1800)
+        bgAlpha.animateTo(1f, tween(450))
+        medallionAlpha.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+        medallionScale.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
+        delay(250)
+        dividerScaleX.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
+        taglineAlpha.animateTo(1f, tween(500))
+        delay(1500)
         onFinished()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Obsidian)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Obsidian, Color(0xFF17090B), Obsidian),
+                )
+            )
             .alpha(bgAlpha.value),
         contentAlignment = Alignment.Center,
     ) {
-        /* ── Gold particles background ── */
+        /* Ambient gold particles */
         GoldParticleCanvas(
-            modifier      = Modifier.fillMaxSize(),
-            count         = 50,
-            canvasWidth   = 400.dp,
-            canvasHeight  = 800.dp,
+            modifier     = Modifier.fillMaxSize(),
+            count        = 40,
+            canvasWidth  = 400.dp,
+            canvasHeight = 800.dp,
         )
 
-        /* ── Radial glow ── */
+        /* Warm radial glow anchoring the composition */
         Box(
             modifier = Modifier
-                .size(500.dp)
-                .align(Alignment.Center)
+                .size(520.dp)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(
-                            Maroon.copy(alpha = 0.35f),
-                            Obsidian.copy(alpha = 0f),
-                        )
+                        colors = listOf(Maroon.copy(alpha = 0.30f), Color.Transparent),
                     )
                 )
         )
 
-        /* ── Outer ring ── */
-        Box(
-            modifier = Modifier
-                .size(260.dp)
-                .scale(ringScale1.value)
-                .alpha(ringAlpha1.value)
-                .clip(CircleShape)
-                .background(Color.Transparent)
-                .align(Alignment.Center),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors  = listOf(Maroon.copy(alpha = 0.2f), Color.Transparent),
-                        )
-                    )
-            )
-        }
-
-        /* ── Inner ring ── */
-        Box(
-            modifier = Modifier
-                .size(200.dp)
-                .scale(ringScale2.value)
-                .alpha(ringAlpha2.value)
-                .clip(CircleShape)
-                .background(GoldBorder)
-                .align(Alignment.Center),
-        )
-
-        /* ── Main content ── */
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(36.dp),
         ) {
-            /* Seal */
+            /* ── Royal medallion ── */
             Box(
                 modifier = Modifier
-                    .size(140.dp)
-                    .scale(sealScale.value)
-                    .alpha(sealAlpha.value)
-                    .graphicsLayer { rotationZ = sealRotation.value }
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(GoldDark, Gold, GoldLight),
-                            center = Offset(70f, 50f),
-                        )
-                    ),
+                    .size(230.dp)
+                    .scale(medallionScale.value)
+                    .alpha(medallionAlpha.value),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text       = "KD",
-                        fontSize   = 34.sp,
-                        fontWeight = FontWeight.Bold,
-                        color      = Obsidian,
-                        textAlign  = TextAlign.Center,
-                        letterSpacing = 2.sp,
+                /* Soft gold halo */
+                Box(
+                    modifier = Modifier
+                        .size(230.dp)
+                        .alpha(glowPulse)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(Gold.copy(alpha = 0.5f), Color.Transparent),
+                            )
+                        )
+                )
+
+                /* Rotating gold arc — doubles as the loader */
+                Canvas(
+                    modifier = Modifier
+                        .size(214.dp)
+                        .rotate(arcRotation),
+                ) {
+                    drawArc(
+                        brush      = Brush.sweepGradient(
+                            colors = listOf(Color.Transparent, GoldLight, Gold, Color.Transparent),
+                        ),
+                        startAngle = 0f,
+                        sweepAngle = 270f,
+                        useCenter  = false,
+                        style      = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+
+                /* Faint static ring */
+                Box(
+                    modifier = Modifier
+                        .size(200.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, Gold.copy(alpha = 0.22f), CircleShape)
+                )
+
+                /* Ivory disc holding the full-colour logo */
+                Box(
+                    modifier = Modifier
+                        .size(176.dp)
+                        .clip(CircleShape)
+                        .background(Ivory)
+                        .border(1.5.dp, Gold.copy(alpha = 0.75f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter            = painterResource(R.drawable.logo_two),
+                        contentDescription = "Kila Darbar",
+                        modifier           = Modifier.size(150.dp),
+                        contentScale       = ContentScale.Fit,
                     )
                 }
             }
 
-            /* Title + divider + tagline */
+            /* ── Divider + tagline ── */
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(
-                    text          = "KILA DARBAR",
-                    fontSize      = 32.sp,
-                    fontWeight    = FontWeight.Bold,
-                    color         = Ivory,
-                    letterSpacing = 6.sp,
-                    modifier      = Modifier
-                        .alpha(titleAlpha.value)
-                        .offset(y = titleY.value.dp),
-                )
-
-                /* Animated gold divider */
                 Row(
-                    modifier              = Modifier
+                    modifier = Modifier
                         .scale(scaleX = dividerScaleX.value, scaleY = 1f)
                         .alpha(dividerScaleX.value),
                     verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(modifier = Modifier.width(60.dp).height(1.dp).background(Gold.copy(alpha = 0.6f)))
-                    Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(Gold))
-                    Box(modifier = Modifier.width(60.dp).height(1.dp).background(Gold.copy(alpha = 0.6f)))
+                    Box(Modifier.width(48.dp).height(1.dp).background(
+                        Brush.horizontalGradient(listOf(Color.Transparent, Gold.copy(alpha = 0.7f)))
+                    ))
+                    Box(
+                        Modifier
+                            .size(6.dp)
+                            .rotate(45f)
+                            .background(Gold)
+                    )
+                    Box(Modifier.width(48.dp).height(1.dp).background(
+                        Brush.horizontalGradient(listOf(Gold.copy(alpha = 0.7f), Color.Transparent))
+                    ))
                 }
 
                 Text(
                     text          = "ROYAL MUGHAL CUISINE",
-                    fontSize      = 11.sp,
+                    fontSize      = 12.sp,
                     fontWeight    = FontWeight.Medium,
-                    color         = IvoryDim.copy(alpha = 0.7f),
-                    letterSpacing = 3.sp,
+                    color         = Gold.copy(alpha = 0.85f),
+                    letterSpacing = 4.sp,
                     modifier      = Modifier.alpha(taglineAlpha.value),
                 )
             }

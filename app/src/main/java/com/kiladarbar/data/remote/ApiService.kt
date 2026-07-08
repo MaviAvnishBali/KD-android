@@ -168,4 +168,8 @@ interface ApiService {
     // ── Loyalty ───────────────────────────────────────────────────────────────
     @GET(ApiEndpoints.LOYALTY)
     suspend fun getLoyalty(): ApiResponse<LoyaltyDto>
+
+    // ── Branches ─────────────────────────────────────────────────────────────
+    @GET(ApiEndpoints.BRANCHES)
+    suspend fun getBranches(): ApiResponse<List<BranchDto>>
 }

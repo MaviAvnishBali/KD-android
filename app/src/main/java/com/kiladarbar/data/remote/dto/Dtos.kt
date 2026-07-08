@@ -137,7 +137,8 @@ data class OrderDto(
     @SerializedName("orderNumber")       val orderNumber:      String,
     @SerializedName("status")            val status:           String,
     @SerializedName("orderType")         val orderType:        String,
-    @SerializedName("items")             val items:            List<OrderItemDto>,
+    @SerializedName("branchName")        val branchName:       String?,
+    @SerializedName("items")             val items:            List<OrderItemDto>?,
     @SerializedName("subtotal")          val subtotal:         Double,
     @SerializedName("discountAmount")    val discountAmount:   Double,
     @SerializedName("deliveryCharge")    val deliveryCharge:   Double,
@@ -145,12 +146,24 @@ data class OrderDto(
     @SerializedName("sgstAmount")        val sgstAmount:       Double,
     @SerializedName("totalAmount")       val totalAmount:      Double,
     @SerializedName("couponCode")        val couponCode:       String?,
+    @SerializedName("paymentMethod")     val paymentMethod:    String?,
+    @SerializedName("paymentStatus")     val paymentStatus:    String?,
+    @SerializedName("deliveryAddress")   val deliveryAddress:  String?,
     @SerializedName("pointsEarned")      val pointsEarned:     Int,
     @SerializedName("estimatedMinutes")  val estimatedMinutes: Int?,
-    @SerializedName("deliveryPartner")   val deliveryPartner:  DeliveryPartnerDto?,
+    @SerializedName("deliveryInfo")      val deliveryInfo:     DeliveryInfoDto?,
     @SerializedName("createdAt")         val createdAt:        String,
     @SerializedName("confirmedAt")       val confirmedAt:      String?,
     @SerializedName("deliveredAt")       val deliveredAt:      String?,
+)
+
+data class DeliveryInfoDto(
+    @SerializedName("driverName")       val driverName:       String?,
+    @SerializedName("driverPhone")      val driverPhone:      String?,
+    @SerializedName("driverLat")        val driverLat:        Double?,
+    @SerializedName("driverLng")        val driverLng:        Double?,
+    @SerializedName("estimatedMinutes") val estimatedMinutes: Int?,
+    @SerializedName("deliveryOtp")      val deliveryOtp:      String?,
 )
 
 data class OrderItemDto(
@@ -172,13 +185,25 @@ data class DeliveryPartnerDto(
 )
 
 data class PlaceOrderRequest(
-    @SerializedName("branchId")     val branchId:     String,
-    @SerializedName("orderType")    val orderType:    String,
-    @SerializedName("items")        val items:        List<OrderItemRequest>,
-    @SerializedName("addressId")    val addressId:    String?  = null,
-    @SerializedName("couponCode")   val couponCode:   String?  = null,
-    @SerializedName("redeemPoints") val redeemPoints: Int?     = null,
-    @SerializedName("instructions") val instructions: String?  = null,
+    @SerializedName("branchId")             val branchId:             String,
+    @SerializedName("orderType")            val orderType:            String,
+    @SerializedName("items")                val items:                List<OrderItemRequest>,
+    @SerializedName("deliveryAddressId")    val deliveryAddressId:    String?  = null,
+    @SerializedName("couponCode")           val couponCode:           String?  = null,
+    @SerializedName("redeemPoints")         val redeemPoints:         Int?     = null,
+    @SerializedName("deliveryInstructions") val deliveryInstructions: String?  = null,
+    /** Only COD is supported — online payments are disabled */
+    @SerializedName("paymentMethod")        val paymentMethod:        String   = "COD",
+)
+
+data class BranchDto(
+    @SerializedName("id")           val id:           String,
+    @SerializedName("name")         val name:         String,
+    @SerializedName("addressLine1") val addressLine1: String?,
+    @SerializedName("city")         val city:         String?,
+    @SerializedName("phone")        val phone:        String?,
+    @SerializedName("openingTime")  val openingTime:  String?,
+    @SerializedName("closingTime")  val closingTime:  String?,
 )
 
 data class OrderItemRequest(

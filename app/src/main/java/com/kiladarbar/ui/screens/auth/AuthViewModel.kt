@@ -19,8 +19,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** Which auth flow currently owns the shared [AuthUiState.isLoading] spinner. */
+enum class AuthAction { PHONE, GOOGLE, GUEST }
+
 data class AuthUiState(
     val isLoading:          Boolean = false,
+    val loadingAction:      AuthAction? = null,  // which flow the spinner belongs to
     val otpSent:            Boolean = false,
     val isLoggedIn:         Boolean = false,
     val error:              String? = null,
@@ -49,7 +53,7 @@ class AuthViewModel @Inject constructor(
        ══════════════════════════════════════════════════════════════ */
 
     fun startPhoneVerification(phone: String, activity: Activity) {
-        _uiState.update { it.copy(isLoading = true, error = null) }
+        _uiState.update { it.copy(isLoading = true, loadingAction = AuthAction.PHONE, error = null) }
 
         firebase.startPhoneVerification(
             phone    = phone,
@@ -70,7 +74,7 @@ class AuthViewModel @Inject constructor(
                     is PhoneVerificationResult.AutoVerified -> {
                         // Firebase verified the code automatically (instant verification on trusted devices)
                         viewModelScope.launch {
-                            _uiState.update { it.copy(isLoading = true) }
+                            _uiState.update { it.copy(isLoading = true, loadingAction = AuthAction.PHONE) }
                             finishPhoneSignIn { firebase.signInWithPhoneCredential(result.credential) }
                         }
                     }
@@ -91,7 +95,7 @@ class AuthViewModel @Inject constructor(
             ?: run { _uiState.update { it.copy(error = "Session expired. Tap Resend.") }; return }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, loadingAction = AuthAction.PHONE, error = null) }
             finishPhoneSignIn { firebase.verifyPhoneCode(verificationId, otp) }
         }
     }
@@ -124,7 +128,7 @@ class AuthViewModel @Inject constructor(
 
     fun googleLogin(googleIdToken: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, loadingAction = AuthAction.GOOGLE, error = null) }
             try {
                 // Exchange Google ID token for Firebase ID token
                 val firebaseToken = firebase.signInWithGoogle(googleIdToken)
@@ -149,7 +153,7 @@ class AuthViewModel @Inject constructor(
 
     fun continueAsGuest() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, loadingAction = AuthAction.GUEST, error = null) }
             runCatching { api.guestLogin(GuestLoginRequest()) }
                 .onSuccess { response ->
                     val data = response.data

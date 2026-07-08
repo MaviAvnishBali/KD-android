@@ -22,4 +22,7 @@ class OrderRepository @Inject constructor(private val api: ApiService) {
 
     suspend fun rateOrder(id: String, request: RateOrderRequest): NetworkResult<Unit> =
         safeApiCall { api.rateOrder(id, request) }
+
+    suspend fun getBranches(): NetworkResult<List<BranchDto>> =
+        safeApiCall { api.getBranches() }
 }

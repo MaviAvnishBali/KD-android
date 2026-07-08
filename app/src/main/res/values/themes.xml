@@ -8,7 +8,7 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <!-- Force light (white) icons on the dark status bar -->
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>z
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
     <!-- Splash screen theme -->

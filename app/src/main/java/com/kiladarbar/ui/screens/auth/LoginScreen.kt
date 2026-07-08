@@ -258,7 +258,7 @@ fun LoginScreen(
 
                 /* OTP button */
                 GoldButton(
-                    text     = if (uiState.isLoading) "Sending…" else "Get OTP",
+                    text     = if (uiState.isLoading && uiState.loadingAction == AuthAction.PHONE) "Sending…" else "Get OTP",
                     onClick  = { focusManager.clearFocus(); viewModel.startPhoneVerification("+91$phone", activity) },
                     enabled  = phone.length == 10 && !uiState.isLoading,
                     modifier = Modifier.fillMaxWidth(),
@@ -278,7 +278,7 @@ fun LoginScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .border(
                             width = 1.dp,
-                            color = if (!uiState.isLoading) GoldBorder else Gold.copy(0.4f),
+                            color = if (uiState.isLoading && uiState.loadingAction == AuthAction.GOOGLE) Gold.copy(0.4f) else GoldBorder,
                             shape = RoundedCornerShape(14.dp),
                         )
                         .background(Surface2)
@@ -286,7 +286,7 @@ fun LoginScreen(
                         .padding(14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (uiState.isLoading) {
+                    if (uiState.isLoading && uiState.loadingAction == AuthAction.GOOGLE) {
                         Row(
                             verticalAlignment     = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -51,16 +51,22 @@ fun OrderTrackingScreen(
         onDispose { viewModel.stopTracking() }
     }
 
-    // Demo: progress through states
-    var demoStep by remember { mutableIntStateOf(1) }
-    LaunchedEffect(Unit) {
-        while (demoStep < trackingSteps.size) {
-            delay(2500)
-            demoStep++
+    val currentStatus = uiState.status ?: "CONFIRMED"
+    val currentIndex = trackingSteps.indexOfFirst { it.status == currentStatus }
+        .let { if (it == -1) 1 else it }
+    val isCancelled = currentStatus == "CANCELLED"
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    fun callDriver() {
+        uiState.driverInfo?.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+            context.startActivity(
+                android.content.Intent(
+                    android.content.Intent.ACTION_DIAL,
+                    android.net.Uri.parse("tel:$phone"),
+                )
+            )
         }
     }
-
-    val currentStatus = uiState.status ?: trackingSteps.getOrNull(demoStep - 1)?.status ?: "CONFIRMED"
 
     Scaffold(
         containerColor = Obsidian,
@@ -76,9 +82,9 @@ fun OrderTrackingScreen(
                 IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, null, tint = Ivory) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("TRACKING ORDER", style = MaterialTheme.typography.titleSmall, color = Ivory, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
-                    Text("#${orderId.take(8).uppercase()}", style = MaterialTheme.typography.labelSmall, color = Gold)
+                    Text(uiState.orderNumber ?: "#${orderId.take(8).uppercase()}", style = MaterialTheme.typography.labelSmall, color = Gold)
                 }
-                IconButton(onClick = {}) { Icon(Icons.Filled.Call, null, tint = Gold) }
+                IconButton(onClick = { callDriver() }) { Icon(Icons.Filled.Call, null, tint = Gold) }
             }
         },
     ) { padding ->
@@ -89,17 +95,27 @@ fun OrderTrackingScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ETA pulse card
-            EtaCard(currentIndex = demoStep - 1)
+            if (isCancelled) {
+                CancelledCard()
+            } else {
+                // ETA pulse card
+                EtaCard(currentIndex = currentIndex, etaMinutes = uiState.estimatedMinutes)
 
-            // Status timeline
-            OrderTimeline(currentIndex = demoStep - 1)
+                // Status timeline
+                OrderTimeline(currentIndex = currentIndex)
 
-            // Driver card
-            DriverCard()
+                // Driver card — appears once a driver is assigned
+                uiState.driverInfo?.let { driver ->
+                    DriverCard(
+                        driver        = driver,
+                        deliveryOtp   = uiState.deliveryOtp,
+                        onCall        = { callDriver() },
+                    )
+                }
+            }
 
             // Order summary
-            OrderSummaryCard()
+            OrderSummaryCard(uiState)
 
             Spacer(Modifier.height(80.dp))
         }
@@ -107,7 +123,25 @@ fun OrderTrackingScreen(
 }
 
 @Composable
-private fun EtaCard(currentIndex: Int) {
+private fun CancelledCard() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Surface1)
+            .border(1.dp, ErrorDark.copy(0.5f), RoundedCornerShape(24.dp))
+            .padding(20.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Order Cancelled", style = MaterialTheme.typography.headlineSmall, color = ErrorDark, fontWeight = FontWeight.Bold)
+            Text("This order was cancelled.", style = MaterialTheme.typography.bodySmall, color = IvoryDim)
+        }
+    }
+}
+
+@Composable
+private fun EtaCard(currentIndex: Int, etaMinutes: Int?) {
     val step = trackingSteps.getOrElse(currentIndex) { trackingSteps.last() }
     val isDelivered = currentIndex >= trackingSteps.size - 1
 
@@ -136,7 +170,8 @@ private fun EtaCard(currentIndex: Int) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 EyebrowLabel(if (isDelivered) "Delivered!" else "Estimated Arrival")
                 Text(
-                    text       = if (isDelivered) "Enjoy your meal 🎉" else "~${(trackingSteps.size - currentIndex) * 5} min",
+                    text       = if (isDelivered) "Enjoy your meal 🎉"
+                                 else "~${etaMinutes ?: (trackingSteps.size - currentIndex) * 5} min",
                     style      = MaterialTheme.typography.headlineSmall,
                     color      = Ivory,
                     fontWeight = FontWeight.Bold,
@@ -250,8 +285,12 @@ private fun OrderTimeline(currentIndex: Int) {
 }
 
 @Composable
-private fun DriverCard() {
-    Row(
+private fun DriverCard(
+    driver: com.kiladarbar.domain.model.DriverInfo,
+    deliveryOtp: String?,
+    onCall: () -> Unit,
+) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
@@ -259,40 +298,52 @@ private fun DriverCard() {
             .background(Surface1)
             .border(1.dp, GoldBorder, RoundedCornerShape(18.dp))
             .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(LuxuryGradients.maroonVertical),
-            contentAlignment = Alignment.Center,
-        ) { Text("🛵", fontSize = 24.sp) }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(LuxuryGradients.maroonVertical),
+                contentAlignment = Alignment.Center,
+            ) { Text("🛵", fontSize = 24.sp) }
 
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Rahul Kumar", style = MaterialTheme.typography.titleSmall, color = Ivory, fontWeight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(Icons.Filled.Star, null, tint = Gold, modifier = Modifier.size(12.dp))
-                Text("4.8 · KA 05 MN 1234", style = MaterialTheme.typography.bodySmall, color = IvoryDim.copy(0.6f))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(driver.name.ifBlank { "Delivery Partner" }, style = MaterialTheme.typography.titleSmall, color = Ivory, fontWeight = FontWeight.SemiBold)
+                Text("Your delivery partner", style = MaterialTheme.typography.bodySmall, color = IvoryDim.copy(0.6f))
+            }
+
+            if (driver.phone.isNotBlank()) {
+                Box(
+                    modifier = Modifier.size(40.dp).clip(CircleShape).background(Maroon.copy(0.3f)).clickable(onClick = onCall),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Call, null, tint = Ivory, modifier = Modifier.size(18.dp)) }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(Maroon.copy(0.3f)).clickable {},
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Call, null, tint = Ivory, modifier = Modifier.size(18.dp)) }
-            Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(Gold.copy(0.15f)).clickable {},
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Chat, null, tint = Gold, modifier = Modifier.size(18.dp)) }
+        deliveryOtp?.let { otp ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Gold.copy(0.08f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Delivery OTP", style = MaterialTheme.typography.bodySmall, color = IvoryDim)
+                Text(otp, style = MaterialTheme.typography.titleMedium, color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
+            }
         }
     }
 }
 
 @Composable
-private fun OrderSummaryCard() {
+private fun OrderSummaryCard(uiState: OrderTrackingUiState) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -305,16 +356,23 @@ private fun OrderSummaryCard() {
     ) {
         Text("Order Summary", style = MaterialTheme.typography.titleMedium, color = Ivory, fontWeight = FontWeight.SemiBold)
         GoldDivider()
-        listOf(Triple("🍚 Veg Dum Biryani × 1", "₹420", false), Triple("🧀 Paneer Tikka × 2", "₹520", false)).forEach { (name, price, _) ->
+        uiState.items.forEach { item ->
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text(name, style = MaterialTheme.typography.bodySmall, color = IvoryDim.copy(0.7f))
-                Text(price, style = MaterialTheme.typography.labelMedium, color = Ivory, fontWeight = FontWeight.SemiBold)
+                Text("${item.name} × ${item.quantity}", style = MaterialTheme.typography.bodySmall, color = IvoryDim.copy(0.7f))
+                Text("₹${"%.0f".format(item.totalPrice)}", style = MaterialTheme.typography.labelMedium, color = Ivory, fontWeight = FontWeight.SemiBold)
             }
         }
         GoldDivider()
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Text("TOTAL", style = MaterialTheme.typography.labelLarge, color = Ivory, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("₹940", style = MaterialTheme.typography.titleMedium, color = Gold, fontWeight = FontWeight.Bold)
+        uiState.total?.let { total ->
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                Column {
+                    Text("TOTAL", style = MaterialTheme.typography.labelLarge, color = Ivory, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    if (uiState.paymentMethod == "COD") {
+                        Text("Pay by cash on delivery", style = MaterialTheme.typography.bodySmall, color = Gold.copy(0.8f), fontSize = 11.sp)
+                    }
+                }
+                Text("₹${"%.0f".format(total)}", style = MaterialTheme.typography.titleMedium, color = Gold, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

@@ -31,11 +31,13 @@ import com.kiladarbar.ui.theme.*
 
 @Composable
 fun ProfileScreen(
-    onBack:         () -> Unit,
-    onOrdersClick:  () -> Unit,
-    onLoyaltyClick: () -> Unit,
-    onLogout:       () -> Unit,
-    viewModel:      ProfileViewModel = hiltViewModel(),
+    onBack:           () -> Unit,
+    onOrdersClick:    () -> Unit,
+    onLoyaltyClick:   () -> Unit,
+    onLogout:         () -> Unit,
+    onPrivacyPolicy:  () -> Unit = {},
+    onAccountDeleted: () -> Unit = {},
+    viewModel:        ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
 
@@ -86,6 +88,8 @@ fun ProfileScreen(
                 onDeleteAddress = viewModel::deleteAddress,
                 onSetDefault   = viewModel::setDefaultAddress,
                 onLogout       = { viewModel.logout(onLogout) },
+                onPrivacyPolicy = onPrivacyPolicy,
+                onDeleteAccount = { viewModel.deleteAccount(onAccountDeleted) },
             )
         }
     }
@@ -104,6 +108,8 @@ private fun ProfileContent(
     onDeleteAddress: (String) -> Unit,
     onSetDefault:    (String) -> Unit,
     onLogout:        () -> Unit,
+    onPrivacyPolicy: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
 ) {
     Column(
         modifier            = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -154,7 +160,7 @@ private fun ProfileContent(
                 MenuItem("Help & FAQs",        Icons.Filled.HelpOutline, "Get help",    {}),
                 MenuItem("Rate the App",        Icons.Filled.StarRate,    "⭐⭐⭐⭐⭐",  {}),
                 MenuItem("Refer a Friend",      Icons.Filled.CardGiftcard,"Earn ₹100",  {}),
-                MenuItem("Privacy Policy",      Icons.Filled.Policy,      "",            {}),
+                MenuItem("Privacy Policy",      Icons.Filled.Policy,      "",            onPrivacyPolicy),
                 MenuItem("App Version",         Icons.Filled.Info,        "v1.0.0",     {}),
             ),
         )
@@ -162,9 +168,10 @@ private fun ProfileContent(
         // Sign out
         if (!state.isGuest) {
             SignOutButton(onLogout = onLogout)
+            DeleteAccountButton(isDeleting = state.isDeletingAccount, onDelete = onDeleteAccount)
         } else {
-            // Guest upsell
-            GuestUpsell()
+            // Guest upsell — tapping signs the guest out, returning to login to register
+            GuestUpsell(onCreateAccount = onLogout)
         }
 
         Spacer(Modifier.height(80.dp))
@@ -462,19 +469,75 @@ private fun SignOutButton(onLogout: () -> Unit) {
     }
 }
 
+/* ── Delete account (Play Store requirement) ── */
+@Composable
+private fun DeleteAccountButton(isDeleting: Boolean, onDelete: () -> Unit) {
+    var showConfirm by remember { mutableStateOf(false) }
+    if (showConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!isDeleting) showConfirm = false },
+            containerColor   = Surface1,
+            shape            = RoundedCornerShape(20.dp),
+            title = { Text("Delete Account?", color = Ivory, fontWeight = FontWeight.Bold) },
+            text  = {
+                Text(
+                    "This permanently deletes your account and all associated data — profile, addresses, orders and loyalty points. This cannot be undone.",
+                    color = IvoryDim.copy(0.7f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { onDelete() }, enabled = !isDeleting) {
+                    Text(if (isDeleting) "Deleting…" else "Delete", color = Color(0xFFEF5350), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirm = false }, enabled = !isDeleting) {
+                    Text("Cancel", color = IvoryDim.copy(0.6f))
+                }
+            },
+        )
+    }
+    Box(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = !isDeleting) { showConfirm = true }.padding(vertical = 4.dp, horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Filled.DeleteForever, null, tint = IvoryDim.copy(0.5f), modifier = Modifier.size(16.dp))
+            Text("Delete Account", style = MaterialTheme.typography.labelMedium, color = IvoryDim.copy(0.5f))
+        }
+    }
+}
+
 /* ── Guest upsell ── */
 @Composable
-private fun GuestUpsell() {
+private fun GuestUpsell(onCreateAccount: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(colorStops = arrayOf(0f to MaroonDark, 1f to Color(0xFF1A0608))))
-            .border(1.dp, GoldBorder, RoundedCornerShape(20.dp)).padding(20.dp),
+            .border(1.dp, GoldBorder, RoundedCornerShape(20.dp))
+            .clickable { onCreateAccount() }
+            .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("👑", fontSize = 40.sp)
         Text("Create a Royal Account", style = MaterialTheme.typography.titleMedium, color = Ivory, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text("Sign in to earn loyalty points, save addresses, track orders, and unlock exclusive royal offers.", style = MaterialTheme.typography.bodySmall, color = IvoryDim.copy(0.65f), textAlign = TextAlign.Center, lineHeight = 18.sp)
+
+        // CTA pill
+        Row(
+            modifier = Modifier.padding(top = 4.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(LuxuryGradients.goldHorizontal)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Sign In / Register", style = MaterialTheme.typography.labelLarge, color = Obsidian, fontWeight = FontWeight.Bold)
+            Icon(Icons.Filled.ArrowForward, null, tint = Obsidian, modifier = Modifier.size(16.dp))
+        }
     }
 }
 

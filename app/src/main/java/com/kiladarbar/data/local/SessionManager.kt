@@ -28,6 +28,14 @@ class SessionManager @Inject constructor(
         private val KEY_USER_PHONE    = stringPreferencesKey("user_phone")
         private val KEY_USER_ROLE     = stringPreferencesKey("user_role")
         private val KEY_IS_GUEST      = booleanPreferencesKey("is_guest")
+        private val KEY_THEME_MODE    = stringPreferencesKey("theme_mode")
+    }
+
+    /** Reactive theme preference: "system" | "light" | "dark". Defaults to "dark". */
+    val themeMode: Flow<String> = context.dataStore.data.map { it[KEY_THEME_MODE] ?: "dark" }
+
+    suspend fun setThemeMode(mode: String) {
+        context.dataStore.edit { it[KEY_THEME_MODE] = mode }
     }
 
     val accessToken:  Flow<String?>  = context.dataStore.data.map { it[KEY_ACCESS_TOKEN]  }
@@ -60,6 +68,10 @@ class SessionManager @Inject constructor(
 
     suspend fun saveAccessToken(newToken: String) {
         context.dataStore.edit { it[KEY_ACCESS_TOKEN] = newToken }
+    }
+
+    suspend fun updateUserName(name: String) {
+        context.dataStore.edit { it[KEY_USER_NAME] = name }
     }
 
     suspend fun isGuest(): Boolean =

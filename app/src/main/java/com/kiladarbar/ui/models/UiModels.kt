@@ -156,7 +156,7 @@ fun OrderDto.toUiOrder(): UiOrder = UiOrder(
     id          = id,
     orderNumber = orderNumber,
     status      = status,
-    emoji       = if (items.isNotEmpty()) menuItemEmoji(items.first().name) else "🍽️",
+    emoji       = if (items!!.isNotEmpty()) menuItemEmoji(items.first().name) else "🍽️",
     title       = if (items.size == 1) items.first().name
                   else "${items.first().name} + ${items.size - 1} more",
     itemCount   = items.sumOf { it.quantity },

@@ -6,6 +6,9 @@
     <color name="ivory">#F8F4E9</color>
     <color name="surface1">#1A0A0B</color>
 
+    <!-- Notification accent (tints small icon + collapsed header) -->
+    <color name="notification_accent">#D4AF37</color>
+
     <!-- Legacy aliases -->
     <color name="royal_maroon">#6B0F1A</color>
     <color name="royal_gold">#D4AF37</color>

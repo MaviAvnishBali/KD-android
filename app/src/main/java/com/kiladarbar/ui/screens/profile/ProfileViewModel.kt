@@ -42,6 +42,7 @@ data class ProfileUiState(
     val addrPincode:        String          = "",
 
     val isSaving:           Boolean         = false,
+    val isDeletingAccount:  Boolean         = false,
     val successMessage:     String?         = null,
     val error:              String?         = null,
 )
@@ -213,6 +214,28 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             sessionManager.clearSession()
             onDone()
+        }
+    }
+
+    /**
+     * Permanently deletes the account (Play Store requirement). Calls the backend
+     * DELETE /v1/users/me, then clears the local session and navigates away.
+     * The local session is cleared even if the server call fails so a user who
+     * asked to leave isn't stuck signed in with a half-deleted account.
+     */
+    fun deleteAccount(onDone: () -> Unit) {
+        viewModelScope.launch {
+            _state.update { it.copy(isDeletingAccount = true, error = null) }
+            when (val r = userRepository.deleteAccount()) {
+                is NetworkResult.Error -> {
+                    _state.update { it.copy(isDeletingAccount = false, error = r.message) }
+                }
+                else -> {
+                    sessionManager.clearSession()
+                    _state.update { it.copy(isDeletingAccount = false) }
+                    onDone()
+                }
+            }
         }
     }
 

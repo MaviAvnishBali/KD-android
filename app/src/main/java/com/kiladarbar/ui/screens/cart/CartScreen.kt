@@ -1,5 +1,10 @@
 package com.kiladarbar.ui.screens.cart
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -18,7 +23,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.kiladarbar.utils.LocationGate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,12 +47,64 @@ fun CartScreen(
     viewModel:          CartViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+
+    // Location gate — an order can only be placed with location on.
+    var locationPrompt by remember { mutableStateOf<LocationPrompt?>(null) }
+    var permissionDenied by remember { mutableStateOf(false) }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val granted = result.values.any { it }
+        when {
+            granted && LocationGate.isLocationEnabled(context) -> {
+                locationPrompt = null
+                viewModel.requestCheckout(onCheckout)
+            }
+            granted -> locationPrompt = LocationPrompt.SERVICES_OFF
+            else -> { permissionDenied = true; locationPrompt = LocationPrompt.NEEDS_PERMISSION }
+        }
+    }
+
+    // Re-checked on every tap so returning from Settings with location on just works.
+    fun attemptCheckout() {
+        when {
+            LocationGate.isReady(context) -> viewModel.requestCheckout(onCheckout)
+            !LocationGate.hasPermission(context) -> locationPrompt = LocationPrompt.NEEDS_PERMISSION
+            else -> locationPrompt = LocationPrompt.SERVICES_OFF
+        }
+    }
 
     // Login required dialog
     if (uiState.showLoginDialog) {
         LoginRequiredDialog(
             onLogin   = { viewModel.dismissLoginDialog(); onLoginRequired() },
             onDismiss = viewModel::dismissLoginDialog,
+        )
+    }
+
+    // Location required dialog
+    locationPrompt?.let { prompt ->
+        LocationRequiredDialog(
+            prompt            = prompt,
+            permissionBlocked = permissionDenied,
+            onPrimary = {
+                when {
+                    prompt == LocationPrompt.SERVICES_OFF ->
+                        context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    permissionDenied ->
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            )
+                        )
+                    else -> locationPermissionLauncher.launch(LocationGate.PERMISSIONS)
+                }
+                locationPrompt = null
+            },
+            onDismiss = { locationPrompt = null },
         )
     }
 
@@ -64,7 +123,7 @@ fun CartScreen(
                 CartBottomBar(
                     cart      = uiState.cart!!,
                     isGuest   = uiState.isGuest,
-                    onCheckout = { viewModel.requestCheckout(onCheckout) },
+                    onCheckout = { attemptCheckout() },
                 )
             }
         },
@@ -514,6 +573,97 @@ private fun CartBottomBar(cart: CartDto, isGuest: Boolean, onCheckout: () -> Uni
 }
 
 /* ── Login required dialog (replaces the old bottom sheet) ── */
+private enum class LocationPrompt { NEEDS_PERMISSION, SERVICES_OFF }
+
+@Composable
+private fun LocationRequiredDialog(
+    prompt: LocationPrompt,
+    permissionBlocked: Boolean,
+    onPrimary: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val (title, body, cta) = when {
+        prompt == LocationPrompt.SERVICES_OFF -> Triple(
+            "Turn on location",
+            "Location is switched off. Turn it on so we can deliver your feast to the right doorstep.",
+            "Turn on location",
+        )
+        permissionBlocked -> Triple(
+            "Location access blocked",
+            "Location is blocked for Kila Darbar. Enable it in Settings so we can deliver your order.",
+            "Open Settings",
+        )
+        else -> Triple(
+            "Location required",
+            "We need your location to deliver your royal feast. Please allow location access to place your order.",
+            "Allow location",
+        )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor   = Surface1,
+        shape            = RoundedCornerShape(24.dp),
+        icon = { Text("📍", fontSize = 40.sp) },
+        title = {
+            Text(
+                title,
+                style      = MaterialTheme.typography.titleLarge,
+                color      = Ivory,
+                fontWeight = FontWeight.Bold,
+                textAlign  = TextAlign.Center,
+                modifier   = Modifier.fillMaxWidth(),
+            )
+        },
+        text = {
+            Text(
+                body,
+                style      = MaterialTheme.typography.bodySmall,
+                color      = IvoryDim.copy(0.65f),
+                textAlign  = TextAlign.Center,
+                lineHeight = 18.sp,
+                modifier   = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(LuxuryGradients.goldHorizontal)
+                    .clickable { onPrimary() }
+                    .padding(vertical = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    cta,
+                    style         = MaterialTheme.typography.labelLarge,
+                    color         = Obsidian,
+                    fontWeight    = FontWeight.Bold,
+                    letterSpacing = 0.5.sp,
+                )
+            }
+        },
+        dismissButton = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, GoldBorder, RoundedCornerShape(12.dp))
+                    .clickable { onDismiss() }
+                    .padding(vertical = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "Not now",
+                    style      = MaterialTheme.typography.labelLarge,
+                    color      = IvoryDim,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+    )
+}
+
 @Composable
 private fun LoginRequiredDialog(onLogin: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(

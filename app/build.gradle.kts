@@ -44,7 +44,7 @@ android {
             //   Emulator              → 10.0.2.2          (no setup needed)
             //   Real device USB       → 10.0.2.2 + run:  adb reverse tcp:8080 tcp:8080
             //   Real device WiFi      → your LAN IP       (sudo iptables -I INPUT -p tcp --dport 8080 -j ACCEPT)
-            val devHost = System.getenv("DEV_HOST") ?: "192.168.68.140"
+            val devHost = System.getenv("DEV_HOST") ?: "127.0.0.1"
             buildConfigField("String", "BASE_URL", "\"http://$devHost:8080/api/\"")
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"26870838602-0mh3bc921cc3rfdeabb7qs91o5f37qi8.apps.googleusercontent.com\"")
         }
@@ -58,8 +58,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "BASE_URL", "\"https://api.kiladarbar.com/api/\"")
-            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"YOUR_PROD_WEB_CLIENT_ID.apps.googleusercontent.com\"")
+            buildConfigField("String", "BASE_URL", "\"http://161.118.181.192/api/\"")
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"26870838602-0mh3bc921cc3rfdeabb7qs91o5f37qi8.apps.googleusercontent.com\"")
         }
     }
 
@@ -123,6 +123,13 @@ dependencies {
     // Firebase
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth-ktx")
+    implementation("com.google.firebase:firebase-messaging-ktx")
+    implementation("com.google.firebase:firebase-analytics-ktx")
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-config-ktx")
+
+    // WorkManager — scheduled / reliable local notifications
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     // Lottie animations
     implementation("com.airbnb.android:lottie-compose:6.4.0")
