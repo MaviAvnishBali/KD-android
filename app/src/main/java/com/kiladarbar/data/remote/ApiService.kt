@@ -159,6 +159,9 @@ interface ApiService {
     @POST(ApiEndpoints.PARTY_HALL_BOOKINGS)
     suspend fun bookPartyHall(@Body request: CreatePartyHallBookingRequest): ApiResponse<PartyHallBookingDto>
 
+    @GET(ApiEndpoints.PARTY_HALL_PACKAGES)
+    suspend fun getPartyHallPackages(): ApiResponse<List<PartyHallPackageDto>>
+
     @GET(ApiEndpoints.PARTY_HALL_MINE)
     suspend fun getMyPartyHallBookings(): ApiResponse<List<PartyHallBookingDto>>
 

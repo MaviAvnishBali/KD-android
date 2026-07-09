@@ -155,7 +155,7 @@ private fun BookContent(
                 contentPadding        = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(PARTY_PACKAGES) { pkg ->
+                items(uiState.packages) { pkg ->
                     PackageCard(
                         pkg      = pkg,
                         selected = form.packageType == pkg.type,
@@ -211,7 +211,8 @@ private fun BookContent(
 
                 Spacer(Modifier.height(4.dp))
 
-                val selectedPkg = PARTY_PACKAGES.first { it.type == form.packageType }
+                val selectedPkg = uiState.packages.firstOrNull { it.type == form.packageType }
+                    ?: uiState.packages.firstOrNull() ?: PARTY_PACKAGES.first()
                 if (uiState.submitting) {
                     Box(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Surface2).padding(vertical = 16.dp),

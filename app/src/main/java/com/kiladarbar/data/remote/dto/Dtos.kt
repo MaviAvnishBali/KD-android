@@ -363,6 +363,18 @@ data class CreatePartyHallBookingRequest(
     @SerializedName("specialRequests") val specialRequests: String? = null,
 )
 
+data class PartyHallPackageDto(
+    @SerializedName("id")        val id:        String,
+    @SerializedName("type")      val type:      String,
+    @SerializedName("name")      val name:      String,
+    @SerializedName("price")     val price:     Double,
+    @SerializedName("maxGuests") val maxGuests: Int = 100,
+    @SerializedName("emoji")     val emoji:     String?,
+    @SerializedName("tagline")   val tagline:   String?,
+    @SerializedName("perks")     val perks:     List<String> = emptyList(),
+    @SerializedName("featured")  val featured:  Boolean = false,
+)
+
 data class PartyHallBookingDto(
     @SerializedName("id")              val id:              String,
     @SerializedName("customerName")    val customerName:    String,

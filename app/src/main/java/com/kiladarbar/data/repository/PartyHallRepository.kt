@@ -11,6 +11,9 @@ class PartyHallRepository @Inject constructor(private val api: ApiService) {
     suspend fun book(request: CreatePartyHallBookingRequest): NetworkResult<PartyHallBookingDto> =
         safeApiCall { api.bookPartyHall(request) }
 
+    suspend fun packages(): NetworkResult<List<PartyHallPackageDto>> =
+        safeApiCall { api.getPartyHallPackages() }
+
     suspend fun myBookings(): NetworkResult<List<PartyHallBookingDto>> =
         safeApiCall { api.getMyPartyHallBookings() }
 

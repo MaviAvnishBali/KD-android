@@ -16,18 +16,19 @@ import javax.inject.Inject
 /* ── Static catalogue ── */
 
 data class PartyPackage(
-    val type:     String,
-    val name:     String,
-    val price:    Int,
-    val emoji:    String,
-    val tagline:  String,
-    val perks:    List<String>,
-    val featured: Boolean = false,
+    val type:      String,
+    val name:      String,
+    val price:     Int,
+    val emoji:     String,
+    val tagline:   String,
+    val perks:     List<String>,
+    val featured:  Boolean = false,
+    val maxGuests: Int = 100,
 )
 
 val PARTY_PACKAGES = listOf(
     PartyPackage(
-        type = "BASIC", name = "Basic", price = 15_000, emoji = "🎈",
+        type = "BASIC", name = "Basic", price = 15_000, emoji = "🎈", maxGuests = 50,
         tagline = "Intimate celebrations done right",
         perks = listOf(
             "Up to 50 guests",
@@ -37,7 +38,7 @@ val PARTY_PACKAGES = listOf(
         ),
     ),
     PartyPackage(
-        type = "ROYAL", name = "Royal", price = 28_000, emoji = "👑",
+        type = "ROYAL", name = "Royal", price = 28_000, emoji = "👑", maxGuests = 80,
         tagline = "Our most-loved package", featured = true,
         perks = listOf(
             "Up to 80 guests",
@@ -48,7 +49,7 @@ val PARTY_PACKAGES = listOf(
         ),
     ),
     PartyPackage(
-        type = "GRAND", name = "Grand", price = 48_000, emoji = "🏛️",
+        type = "GRAND", name = "Grand", price = 48_000, emoji = "🏛️", maxGuests = 100,
         tagline = "The full Mughal darbar experience",
         perks = listOf(
             "Up to 100 guests",
@@ -85,6 +86,7 @@ data class PartyHallForm(
 
 data class PartyHallUiState(
     val form:        PartyHallForm = PartyHallForm(),
+    val packages:    List<PartyPackage> = PARTY_PACKAGES,   // fallback until fetched
     val submitting:  Boolean = false,
     val submitError: String? = null,
     val justBooked:  PartyHallBookingDto? = null,
@@ -101,7 +103,33 @@ class PartyHallViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(PartyHallUiState())
     val uiState = _uiState.asStateFlow()
 
-    init { loadBookings() }
+    init { loadBookings(); loadPackages() }
+
+    private fun loadPackages() {
+        viewModelScope.launch {
+            when (val r = repository.packages()) {
+                is NetworkResult.Success -> {
+                    val mapped = r.data
+                        .filter { it.type.isNotBlank() }
+                        .map { d ->
+                            PartyPackage(
+                                type = d.type, name = d.name, price = d.price.toInt(),
+                                emoji = d.emoji ?: "🎉", tagline = d.tagline ?: "",
+                                perks = d.perks, featured = d.featured, maxGuests = d.maxGuests,
+                            )
+                        }
+                    if (mapped.isNotEmpty()) _uiState.update { state ->
+                        // keep a valid selected package if the current one disappeared
+                        val stillValid = mapped.any { it.type == state.form.packageType }
+                        val selected = if (stillValid) state.form.packageType
+                                       else (mapped.firstOrNull { it.featured } ?: mapped.first()).type
+                        state.copy(packages = mapped, form = state.form.copy(packageType = selected))
+                    }
+                }
+                else -> { /* keep hardcoded fallback on error/loading */ }
+            }
+        }
+    }
 
     /* ── Form mutations ── */
     fun updateForm(transform: (PartyHallForm) -> PartyHallForm) =
@@ -111,15 +139,18 @@ class PartyHallViewModel @Inject constructor(
     fun selectOccasion(name: String) = updateForm { it.copy(eventType = name) }
 
     /* ── Validation ── */
-    private fun validate(f: PartyHallForm): String? = when {
-        f.customerName.isBlank()              -> "Please enter your name"
-        f.customerPhone.length < 10           -> "Enter a valid 10-digit phone number"
-        f.eventType.isBlank()                 -> "Please choose an occasion"
-        (f.guestCount.toIntOrNull() ?: 0) < 1 -> "Enter the number of guests"
-        (f.guestCount.toIntOrNull() ?: 0) > 100 -> "We host gatherings up to 100 guests"
-        f.preferredDate.isBlank()             -> "Please pick a date"
-        f.preferredTime.isBlank()             -> "Please pick a time"
-        else -> null
+    private fun validate(f: PartyHallForm): String? {
+        val maxCap = _uiState.value.packages.maxOfOrNull { it.maxGuests } ?: 100
+        return when {
+            f.customerName.isBlank()              -> "Please enter your name"
+            f.customerPhone.length < 10           -> "Enter a valid 10-digit phone number"
+            f.eventType.isBlank()                 -> "Please choose an occasion"
+            (f.guestCount.toIntOrNull() ?: 0) < 1 -> "Enter the number of guests"
+            (f.guestCount.toIntOrNull() ?: 0) > maxCap -> "We host gatherings up to $maxCap guests"
+            f.preferredDate.isBlank()             -> "Please pick a date"
+            f.preferredTime.isBlank()             -> "Please pick a time"
+            else -> null
+        }
     }
 
     fun submit() {

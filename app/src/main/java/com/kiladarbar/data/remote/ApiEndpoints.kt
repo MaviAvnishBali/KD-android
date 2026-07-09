@@ -57,6 +57,7 @@ object ApiEndpoints {
     const val PARTY_HALL_BOOKINGS = "${V1}party-hall/bookings"
     const val PARTY_HALL_MINE     = "${V1}party-hall/bookings/me"
     const val PARTY_HALL_BY_ID    = "${V1}party-hall/bookings/{id}"
+    const val PARTY_HALL_PACKAGES = "${V1}party-hall/packages"
 
     // ── Loyalty ───────────────────────────────────────────────────────────────
     const val LOYALTY          = "${V1}loyalty"
